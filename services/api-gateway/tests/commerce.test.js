@@ -445,7 +445,7 @@ describe('PALEO Enterprise Commerce & Marketplace Test Suite (Amazon / Shopify S
         },
         {
           arrayFilters: [{ 'v.sku': variantSku }],
-          new: true
+          returnDocument: 'after'
         }
       );
 
@@ -497,7 +497,7 @@ describe('PALEO Enterprise Commerce & Marketplace Test Suite (Amazon / Shopify S
         },
         {
           arrayFilters: [{ 'v.sku': variantSku }],
-          new: true
+          returnDocument: 'after'
         }
       );
 

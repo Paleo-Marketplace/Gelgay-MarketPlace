@@ -79,7 +79,7 @@ router.patch(
     const update = { kycStatus };
     if (commissionRate !== undefined) update.commissionRate = Number(commissionRate);
 
-    const vendor = await Vendor.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
+    const vendor = await Vendor.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after', runValidators: true });
     if (!vendor) return errorResponse(res, 'Vendor not found', 404);
     return successResponse(res, { vendor });
   })
@@ -218,7 +218,7 @@ router.patch(
     const product = await Product.findByIdAndUpdate(
       req.params.id,
       { isPublished: Boolean(isPublished) },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!product) return errorResponse(res, 'Product not found', 404);
     return successResponse(res, { product });
@@ -268,7 +268,7 @@ router.patch(
     if (!['buyer', 'vendor', 'admin'].includes(role)) {
       return errorResponse(res, 'Invalid role', 400);
     }
-    const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true });
+    const user = await User.findByIdAndUpdate(req.params.id, { role }, { returnDocument: 'after' });
     if (!user) return errorResponse(res, 'User not found', 404);
     return successResponse(res, { user });
   })

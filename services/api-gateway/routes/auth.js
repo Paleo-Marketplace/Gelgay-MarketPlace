@@ -185,7 +185,7 @@ const resolveOrCreateGoogleUser = async ({ googleId, email, displayName, avatar,
           address: 'Adama'
         }
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   }
 
@@ -970,7 +970,7 @@ router.post('/avatar', authenticateJWT, memoryUpload.single('avatar'), async (re
     const user = await User.findByIdAndUpdate(
       req.user.id,
       { avatar: uploaded.url },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     return res.json({

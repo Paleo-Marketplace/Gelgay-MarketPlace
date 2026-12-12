@@ -782,7 +782,7 @@ class TelegramPollingService {
                 kycStatus: 'approved'
               }
             },
-            { upsert: true, new: true }
+            { upsert: true, returnDocument: 'after' }
           );
         }
 

@@ -263,7 +263,7 @@ class OrderService {
               },
               {
                 arrayFilters: [{ 'v.sku': vSku }],
-                new: true,
+                returnDocument: 'after',
                 session
               }
             );
@@ -274,7 +274,7 @@ class OrderService {
                 stock: { $gte: item.qty }
               },
               { $inc: { stock: -item.qty, reservedStock: item.qty } },
-              { new: true, session }
+              { returnDocument: 'after', session }
             );
           }
 
