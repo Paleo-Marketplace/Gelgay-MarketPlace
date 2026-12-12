@@ -79,21 +79,36 @@ describe('Centralized URL configuration', () => {
     assert.throws(() => urls.getGoogleCallbackUrl(null), /PUBLIC_API_URL must be configured/);
   });
 
-  it('prefers an explicit frontend origin, then BUYER_STORE_URL', () => {
+  it('prefers a trusted explicit frontend origin, then BUYER_STORE_URL', () => {
+    process.env.ALLOWED_ORIGINS = 'https://shop.example.com';
     assert.equal(urls.getFrontendBaseUrl(makeReq(), 'https://shop.example.com/'), 'https://shop.example.com');
 
     process.env.BUYER_STORE_URL = 'https://store.example.com/';
     assert.equal(urls.getFrontendBaseUrl(makeReq(), ''), 'https://store.example.com');
   });
 
-  it('derives the frontend URL from request headers and ignores unsafe schemes', () => {
+  it('ignores untrusted explicit frontend origins', () => {
+    process.env.ALLOWED_ORIGINS = 'https://shop.example.com';
+    assert.equal(
+      urls.getFrontendBaseUrl(makeReq(), 'https://evil.example.net/steal'),
+      urls.DEV_BUYER_STORE_URL
+    );
+  });
+
+  it('derives the frontend URL from trusted request headers and ignores unsafe schemes', () => {
     assert.equal(
       urls.getFrontendBaseUrl(makeReq({ headers: { origin: 'http://localhost:3000' } })),
       'http://localhost:3000'
     );
+
+    process.env.ALLOWED_ORIGINS = 'https://shop.example.com';
     assert.equal(
       urls.getFrontendBaseUrl(makeReq({ headers: { referer: 'https://shop.example.com/orders?x=1' } })),
       'https://shop.example.com'
+    );
+    assert.equal(
+      urls.getFrontendBaseUrl(makeReq({ headers: { referer: 'https://evil.example.net/orders?x=1' } })),
+      urls.DEV_BUYER_STORE_URL
     );
     assert.equal(
       urls.getFrontendBaseUrl(makeReq({ headers: { origin: 'javascript:alert(1)' } })),
@@ -115,6 +130,71 @@ describe('Centralized URL configuration', () => {
 
     delete process.env.ALLOWED_ORIGINS;
     assert.ok(urls.getAllowedOrigins().includes('http://localhost:3000'));
+  });
+
+  it('keeps relative post-auth redirects on the storefront', () => {
+    process.env.ALLOWED_ORIGINS = 'https://shop.example.com';
+    const req = makeReq();
+
+    assert.equal(
+      urls.resolvePostAuthRedirect(req, '/orders?tab=open', 'https://shop.example.com'),
+      'https://shop.example.com/orders?tab=open'
+    );
+    assert.equal(
+      urls.resolvePostAuthRedirect(req, '/', 'https://shop.example.com'),
+      'https://shop.example.com'
+    );
+  });
+
+  it('rejects protocol-relative and foreign redirect targets', () => {
+    process.env.ALLOWED_ORIGINS = 'https://shop.example.com';
+    const req = makeReq();
+
+    assert.equal(
+      urls.resolvePostAuthRedirect(req, '//evil.example.net/steal', 'https://shop.example.com'),
+      'https://shop.example.com'
+    );
+    assert.equal(
+      urls.resolvePostAuthRedirect(req, 'https://evil.example.net/steal', 'https://shop.example.com'),
+      'https://shop.example.com'
+    );
+    assert.equal(
+      urls.resolvePostAuthRedirect(req, 'javascript:alert(1)', 'https://shop.example.com'),
+      'https://shop.example.com'
+    );
+    assert.equal(
+      urls.resolvePostAuthRedirect(req, '/\\evil.example.net', 'https://shop.example.com'),
+      'https://shop.example.com'
+    );
+    assert.equal(
+      urls.resolvePostAuthRedirect(req, '/ok\nLocation: https://evil.example.net', 'https://shop.example.com'),
+      'https://shop.example.com'
+    );
+  });
+
+  it('allows absolute redirects only to trusted origins', () => {
+    process.env.ALLOWED_ORIGINS = 'https://shop.example.com';
+    const req = makeReq();
+
+    assert.equal(
+      urls.resolvePostAuthRedirect(req, 'https://shop.example.com/orders', 'https://shop.example.com'),
+      'https://shop.example.com/orders'
+    );
+    assert.equal(
+      urls.resolvePostAuthRedirect(req, 'https://shop.example.com.evil.net/orders', 'https://shop.example.com'),
+      'https://shop.example.com'
+    );
+  });
+
+  it('uses the trusted production storefront when no origin is available', () => {
+    process.env.NODE_ENV = 'production';
+    delete process.env.BUYER_STORE_URL;
+    delete process.env.ALLOWED_ORIGINS;
+
+    assert.equal(
+      urls.resolvePostAuthRedirect(null, '/orders'),
+      `${urls.PRODUCTION_BUYER_STORE_URL}/orders`
+    );
   });
 
   it('resolves OCR configuration from the environment', () => {
