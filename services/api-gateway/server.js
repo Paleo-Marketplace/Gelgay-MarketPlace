@@ -8,6 +8,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 const connectDB = require('./config/db');
+const { getAllowedOrigins } = require('./config/appUrls');
 const mongoose = require('mongoose');
 const { initSocketServer } = require('./services/SocketService');
 const LogisticsService = require('./services/LogisticsService');
@@ -51,9 +52,7 @@ const isAllowedOrigin = (origin) => {
   // In development mode, allow any local, tunnel, mobile webview, or LAN origin
   if (process.env.NODE_ENV !== 'production') return true;
 
-  const configured = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176')
-    .split(',')
-    .map((item) => item.trim());
+  const configured = getAllowedOrigins();
   if (configured.includes(origin)) return true;
 
   try {

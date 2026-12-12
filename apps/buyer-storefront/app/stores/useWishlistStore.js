@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { get, set, del } from 'idb-keyval';
+import { getPublicApiBaseUrl } from '../config/runtime';
 
 // IndexedDB storage adapter for Zustand
 const indexedDBStorage = {
@@ -43,7 +44,7 @@ export const useWishlistStore = create(
       isLoading: false,
 
       // Fetch user's synchronized wishlist from backend database
-      fetchWishlist: async (apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') => {
+      fetchWishlist: async (apiUrl = getPublicApiBaseUrl()) => {
         set({ isLoading: true });
         try {
           const res = await fetch(`${apiUrl}/api/products/wishlist/items`, {
@@ -65,7 +66,7 @@ export const useWishlistStore = create(
       },
 
       // Toggle a product in wishlist, syncing optimistically locally and with backend DB
-      toggleWishlist: async (productId, apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') => {
+      toggleWishlist: async (productId, apiUrl = getPublicApiBaseUrl()) => {
         if (!productId) return;
         const strId = String(productId);
         const current = get().wishlistIds;

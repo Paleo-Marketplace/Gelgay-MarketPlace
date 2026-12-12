@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const fetch = require('node-fetch');
 const MasterOrder = require('../models/MasterOrder');
 const OrderService = require('./OrderService');
+const { getApiBaseUrl, getBuyerStoreUrl } = require('../config/appUrls');
 
 const CHAPA_BASE_URL = process.env.CHAPA_BASE_URL || 'https://api.chapa.co/v1';
 
@@ -22,8 +23,8 @@ class PaymentOrchestrator {
 
   static async initializeChapaPayment({ masterOrder, buyer }) {
     const txRef = `paleo-${masterOrder._id}`;
-    const callbackUrl = `${process.env.PUBLIC_API_URL || 'http://localhost:5000'}/api/payments/chapa/webhook`;
-    const buyerStoreUrl = process.env.BUYER_STORE_URL || 'http://localhost:3000';
+    const callbackUrl = `${getApiBaseUrl()}/api/payments/chapa/webhook`;
+    const buyerStoreUrl = getBuyerStoreUrl();
     const returnUrl = `${buyerStoreUrl}/orders?tx_ref=${txRef}&status=success`;
 
     const secret = process.env.CHAPA_SECRET_KEY;

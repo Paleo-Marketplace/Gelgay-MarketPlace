@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import ProductDetailClient from '../../../components/ProductDetailClient';
+import { getApiBaseUrl } from '../../config/runtime';
 
 async function getProduct(id, apiUrl) {
   try {
@@ -15,7 +16,7 @@ async function getProduct(id, apiUrl) {
 }
 
 export default async function ProductPage({ params }) {
-  const apiUrl = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  const apiUrl = getApiBaseUrl();
   const product = await getProduct(params.id, apiUrl);
 
   if (!product) {

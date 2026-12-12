@@ -12,9 +12,10 @@ import InlineAuthFooter from '../../components/InlineAuthFooter';
 import PageNavigationFlow from '../../components/PageNavigationFlow';
 import { useCartStore } from '../stores/useCartStore';
 import { useWishlistStore } from '../stores/useWishlistStore';
+import { getPublicApiBaseUrl } from '../config/runtime';
 
 export default function CategoriesPage() {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  const apiUrl = getPublicApiBaseUrl();
   const cart = useCartStore((state) => state.items);
   const addToCartZustand = useCartStore((state) => state.addItem);
   const removeOneZustand = useCartStore((state) => state.removeOne);

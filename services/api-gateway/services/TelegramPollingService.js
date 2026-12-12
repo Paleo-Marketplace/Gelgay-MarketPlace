@@ -5,6 +5,7 @@ const Vendor = require('../models/Vendor');
 const MasterOrder = require('../models/MasterOrder');
 const VendorOrder = require('../models/VendorOrder');
 const OrderService = require('./OrderService');
+const { getBuyerStoreUrl } = require('../config/appUrls');
 const { ESCROW_STATUS } = require('../constants/orderStates');
 
 let isPolling = false;
@@ -17,7 +18,7 @@ const resolveRequestedRole = (session) => {
   return session.requestedRole || 'buyer';
 };
 
-// Safe button helper: Telegram rejects http://localhost in inline button 'url'.
+// Safe button helper: Telegram rejects localhost URLs in inline button 'url'.
 // If target is https://, use url; otherwise use callback_data.
 const safeButton = (text, targetUrl, callbackData) => {
   if (targetUrl && typeof targetUrl === 'string' && targetUrl.startsWith('https://')) {
@@ -202,7 +203,7 @@ class TelegramPollingService {
 
   static async handleUpdate(token, update) {
     try {
-      const frontendUrl = process.env.BUYER_STORE_URL || 'http://localhost:3000';
+      const frontendUrl = getBuyerStoreUrl();
 
       // 1. Handle Inline Button Callbacks
       if (update.callback_query) {
@@ -798,7 +799,7 @@ class TelegramPollingService {
           `✅ <b>Authentication Successful!</b>\n\n` +
             `Welcome, <b>${user.displayName}</b>.\n` +
             `Your ገልጋይ session is verified as <b>${role.toUpperCase()}</b>.\n\n` +
-            `👉 <b>Switch back to your browser tab:</b> You are already automatically signed in on <a href="${frontendUrl}">http://localhost:3000</a>!\n\n` +
+            `👉 <b>Switch back to your browser tab:</b> You are already automatically signed in on <a href="${frontendUrl}">${frontendUrl}</a>!\n\n` +
             `• <a href="${frontendUrl}/orders">Open Order Tracking Hub</a>\n` +
             `• <a href="${frontendUrl}/shop">Browse Curated Catalog</a>`,
           {

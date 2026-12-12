@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, useMemo } from 'react';
 import { io } from 'socket.io-client';
 import { Clock, DollarSign, MapPin, Navigation } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
+import { getPublicApiBaseUrl } from './config/runtime';
 
 export default function TrackingMap({
-  apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000',
+  apiUrl = getPublicApiBaseUrl(),
   vendorOrderId,
   masterOrderId,
   vendorCoords = [38.75, 9.06],

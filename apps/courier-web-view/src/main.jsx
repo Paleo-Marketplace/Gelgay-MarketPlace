@@ -5,21 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { io } from 'socket.io-client';
 import { Camera, LocateFixed, Navigation, Pause, Send, Truck, ShoppingBag, Store, ShieldCheck, Sun, Moon, LogOut } from 'lucide-react';
 import './styles.css';
-
-const getBaseApiUrl = () => {
-  if (typeof window !== 'undefined') {
-    if (window.__API_URL__) return window.__API_URL__;
-    const hostname = window.location.hostname;
-    if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-      const configured = import.meta.env.VITE_API_URL;
-      if (configured && !configured.includes('localhost') && !configured.includes('127.0.0.1')) {
-        return configured.replace(/\/+$/, '');
-      }
-      return 'https://gelgay-api.onrender.com';
-    }
-  }
-  return (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
-};
+import { getBaseApiUrl } from './config/runtime';
 
 const API_URL = getBaseApiUrl();
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL && !import.meta.env.VITE_SOCKET_URL.includes('localhost')

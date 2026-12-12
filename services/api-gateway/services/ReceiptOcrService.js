@@ -1,7 +1,6 @@
 const fetch = require('node-fetch');
 const FormData = require('form-data');
-
-const OCR_URL = process.env.OCR_SERVICE_URL || process.env.RECEIPT_PARSER_URL || process.env.PYTHON_OCR_URL || 'http://localhost:8000/parse-receipt';
+const { getOcrServiceUrl } = require('../config/appUrls');
 
 const normalizeOcrResult = (data = {}) => {
   const ref = data.ref || data.referenceNo || data.reference || data.transactionId || null;
@@ -34,7 +33,7 @@ class ReceiptOcrService {
         form.append('rawText', rawText);
       }
 
-      const response = await fetch(OCR_URL, {
+      const response = await fetch(getOcrServiceUrl(), {
         method: 'POST',
         headers: form.getHeaders(),
         body: form,

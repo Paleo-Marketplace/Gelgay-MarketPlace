@@ -28,6 +28,7 @@ import CartDrawer from '../../components/CartDrawer';
 import TelegramAuthModal from '../../components/TelegramAuthModal';
 import MobileBottomNav from '../../components/MobileBottomNav';
 import { useCartStore } from '../stores/useCartStore';
+import { getPublicApiBaseUrl } from '../config/runtime';
 
 // Dynamically import Leaflet Map (SSR: false)
 const NearbyShopsMap = dynamic(() => import('../../components/NearbyShopsMap'), {
@@ -69,7 +70,7 @@ const CATEGORY_THEMES = {
 };
 
 export default function ShopsNearMePage() {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  const apiUrl = getPublicApiBaseUrl();
   const addToCart = useCartStore((state) => state.addItem);
 
   // Geolocation & Filter State

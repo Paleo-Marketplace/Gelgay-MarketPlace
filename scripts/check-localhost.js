@@ -17,6 +17,19 @@ const ALLOWED_PATTERNS = [
   'seed.js'
 ];
 
+// Centralized runtime configuration modules are the ONLY source files allowed
+// to contain development localhost URLs. Everything else must resolve URLs
+// from environment variables or the incoming request.
+const ALLOWED_CONFIG_FILES = [
+  '../services/api-gateway/config/appUrls.js',
+  '../apps/buyer-storefront/app/config/runtime.js',
+  '../apps/vendor-dashboard/src/config/runtime.js',
+  '../apps/admin-console/src/config/runtime.js',
+  '../apps/courier-web-view/src/config/runtime.js'
+].map((file) => path.resolve(__dirname, file));
+
+const isAllowedConfigFile = (fullPath) => ALLOWED_CONFIG_FILES.includes(path.resolve(fullPath));
+
 let hasErrors = false;
 
 function scanDirectory(dirPath) {
@@ -27,19 +40,15 @@ function scanDirectory(dirPath) {
 
     if (entry.isDirectory()) {
       scanDirectory(fullPath);
-    } else if (entry.isFile() && (entry.name.endsWith('.js') || entry.name.endsWith('.ts') || entry.name.endsWith('.tsx'))) {
+    } else if (entry.isFile() && ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs'].some((ext) => entry.name.endsWith(ext))) {
       const isAllowed = ALLOWED_PATTERNS.some(pattern => fullPath.includes(pattern));
-      if (isAllowed) continue;
+      if (isAllowed || isAllowedConfigFile(fullPath)) continue;
 
       const content = fs.readFileSync(fullPath, 'utf8');
       const lines = content.split('\n');
 
       lines.forEach((line, index) => {
         const trimmed = line.trim();
-        if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) return;
-        if (trimmed.startsWith('console.')) return;
-        if ((trimmed.includes('process.env.') || trimmed.includes('import.meta.env.')) && (trimmed.includes('||') || trimmed.includes('??'))) return;
-        if (trimmed.includes('frontendUrl') || trimmed.includes('${frontendUrl}')) return;
 
         if (line.includes('http://localhost') || line.includes('http://127.0.0.1')) {
           console.error(`❌ HARDCODED LOCALHOST FOUND: ${fullPath}:${index + 1}`);
@@ -55,7 +64,7 @@ console.log('🔍 Auditing source files for hardcoded localhost URLs...');
 DIRS_TO_CHECK.forEach(dir => scanDirectory(dir));
 
 if (hasErrors) {
-  console.error('\n💥 Build Check Failed: Hardcoded localhost URLs must be removed or moved to environment config.');
+  console.error('\n💥 Build Check Failed: Hardcoded localhost URLs must be removed or moved into an allowed config module.');
   process.exit(1);
 } else {
   console.log('✅ Audit Passed: No illegal hardcoded localhost URLs found in production source files.');
