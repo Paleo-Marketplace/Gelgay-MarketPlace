@@ -10,6 +10,13 @@ const { authenticateJWT, clearAuthCookie, issueAuthCookie, JWT_SECRET } = requir
 const { memoryUpload, uploadBufferToR2 } = require('../config/r2Storage');
 const { getApiBaseUrl, getGoogleCallbackUrl, getFrontendBaseUrl, resolvePostAuthRedirect } = require('../config/appUrls');
 const { hashPassword, verifyPassword } = require('../utils/password');
+const {
+  DEFAULT_TTL_MS,
+  createStateNonce,
+  createOAuthState,
+  verifyOAuthState,
+  timingSafeEqual
+} = require('../utils/oauthState');
 const rateLimit = require('express-rate-limit');
 
 const router = express.Router();
@@ -112,7 +119,8 @@ const exchangeGoogleCode = async (code, redirectUri) => {
 };
 
 const resolveOrCreateGoogleUser = async ({ googleId, email, displayName, avatar, role = 'buyer' }) => {
-  const allowedRole = ['buyer', 'vendor', 'admin'].includes(role) ? role : 'buyer';
+  // Admin accounts are provisioned out-of-band, never through self-service OAuth.
+  const allowedRole = ['buyer', 'vendor'].includes(role) ? role : 'buyer';
   let user = await User.findOne({ $or: [{ googleId }, { email: email.toLowerCase() }] });
   let isNew = false;
 
@@ -195,10 +203,44 @@ const escapeHtml = (value) =>
     "'": '&#39;'
   }[char]));
 
+const OAUTH_STATE_COOKIE = 'paleo_oauth_state';
+
+const oauthStateCookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  path: '/api/auth/google',
+  maxAge: DEFAULT_TTL_MS
+});
+
+const clearOAuthStateCookie = (res) => {
+  res.clearCookie(OAUTH_STATE_COOKIE, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    path: '/api/auth/google'
+  });
+};
+
+/**
+ * Verify the signed state token AND bind it to this browser through the
+ * nonce cookie. A state token stolen from another session cannot be replayed
+ * because the matching nonce cookie lives only in the original browser.
+ */
+const readVerifiedOAuthState = (req, rawState) => {
+  const payload = verifyOAuthState(rawState);
+  if (!payload) return null;
+
+  const cookieNonce = req.cookies && req.cookies[OAUTH_STATE_COOKIE];
+  if (!cookieNonce || !timingSafeEqual(cookieNonce, payload.nonce)) return null;
+
+  return payload;
+};
+
 router.get('/google/url', (req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const role = ['buyer', 'vendor', 'admin'].includes(req.query.role) ? req.query.role : 'buyer';
+  const role = ['buyer', 'vendor'].includes(req.query.role) ? req.query.role : 'buyer';
   const returnUrl = req.query.returnUrl || '/';
   const forceDev = req.query.dev === 'true' || process.env.USE_DEV_GOOGLE_AUTH === 'true';
 
@@ -214,6 +256,8 @@ router.get('/google/url', (req, res) => {
   );
 
   const frontendOrigin = getFrontendBaseUrl(req, req.query.origin);
+  const nonce = createStateNonce();
+  const state = createOAuthState({ role, returnUrl, frontendOrigin, nonce });
 
   if (!isConfigured) {
     if (process.env.NODE_ENV === 'production') {
@@ -224,13 +268,15 @@ router.get('/google/url', (req, res) => {
     }
 
     // Development fallback: built-in simulated Google Account Chooser
+    res.cookie(OAUTH_STATE_COOKIE, nonce, oauthStateCookieOptions());
     const publicApiUrl = getApiBaseUrl(req);
-    const authUrl = `${publicApiUrl}/api/auth/google/dev-consent?role=${role}&returnUrl=${encodeURIComponent(returnUrl)}&origin=${encodeURIComponent(frontendOrigin)}`;
+    const authUrl = `${publicApiUrl}/api/auth/google/dev-consent?state=${encodeURIComponent(state)}`;
     return res.json({ success: true, authUrl, isDevMock: true });
   }
 
+  res.cookie(OAUTH_STATE_COOKIE, nonce, oauthStateCookieOptions());
+
   const redirectUri = req.query.redirectUri || getGoogleCallbackUrl(req);
-  const state = Buffer.from(JSON.stringify({ role, returnUrl, frontendOrigin })).toString('base64');
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -251,13 +297,15 @@ router.get('/google/dev-consent', (req, res) => {
     return res.status(404).json({ success: false, message: 'Not found' });
   }
 
-  const { role = 'buyer', returnUrl = '/', origin } = req.query;
-  const publicApiUrl = getApiBaseUrl(req);
-  const frontendOrigin = getFrontendBaseUrl(req, origin);
+  const { state } = req.query;
+  const payload = readVerifiedOAuthState(req, state);
 
-  const safeRole = escapeHtml(role);
-  const safeReturnUrl = escapeHtml(returnUrl);
-  const safeOrigin = escapeHtml(frontendOrigin);
+  if (!payload) {
+    return res.status(400).json({ success: false, message: 'Invalid or expired sign-in request' });
+  }
+
+  const publicApiUrl = getApiBaseUrl(req);
+  const safeState = escapeHtml(state);
   const safeAction = escapeHtml(`${publicApiUrl}/api/auth/google/dev-confirm`);
 
   const html = `
@@ -298,9 +346,7 @@ router.get('/google/dev-consent', (req, res) => {
       <p class="sub">to continue to <strong>PALEO Marketplace</strong></p>
 
       <form method="POST" action="${safeAction}">
-        <input type="hidden" name="role" value="${safeRole}">
-        <input type="hidden" name="returnUrl" value="${safeReturnUrl}">
-        <input type="hidden" name="origin" value="${safeOrigin}">
+        <input type="hidden" name="state" value="${safeState}">
 
         <button type="submit" name="preset" value="alex" class="account-item" style="width:100%; background:#fff; text-align:left;">
           <div class="avatar" style="background: #e11d48;">A</div>
@@ -342,7 +388,15 @@ router.post('/google/dev-confirm', async (req, res) => {
     return res.status(404).json({ success: false, message: 'Not found' });
   }
 
-  const { preset, role = 'buyer', returnUrl = '/', origin, customEmail, customName } = req.body;
+  const { preset, state, customEmail, customName } = req.body;
+  const payload = readVerifiedOAuthState(req, state);
+  clearOAuthStateCookie(res);
+
+  if (!payload) {
+    return res.status(400).json({ success: false, message: 'Invalid or expired sign-in request' });
+  }
+
+  const { role, returnUrl, frontendOrigin } = payload;
   let googleId, email, displayName, avatar;
 
   if (preset === 'alex') {
@@ -366,7 +420,7 @@ router.post('/google/dev-confirm', async (req, res) => {
   const user = await resolveOrCreateGoogleUser({ googleId, email, displayName, avatar, role });
   await issueAuthCookie(res, user);
 
-  const target = resolvePostAuthRedirect(req, returnUrl, origin);
+  const target = resolvePostAuthRedirect(req, returnUrl, frontendOrigin);
   const verificationParam = !user.isEmailVerified ? '&needs_verification=true' : '';
   return res.redirect(`${target}${target.includes('?') ? '&' : '?'}auth_success=true${verificationParam}`);
 });
@@ -713,12 +767,14 @@ router.post('/dev-session', async (req, res) => {
 
 router.get('/google/callback', async (req, res) => {
   const { code, state, error } = req.query;
-  let parsedState = { role: 'buyer', returnUrl: '/', frontendOrigin: null };
 
-  if (state) {
-    try {
-      parsedState = JSON.parse(Buffer.from(state, 'base64').toString('utf8'));
-    } catch (e) {}
+  const fallbackUrl = getFrontendBaseUrl(req);
+  const parsedState = readVerifiedOAuthState(req, state);
+  clearOAuthStateCookie(res);
+
+  if (!parsedState) {
+    const separator = fallbackUrl.includes('?') ? '&' : '?';
+    return res.redirect(`${fallbackUrl}${separator}auth_error=${encodeURIComponent('Invalid or expired sign-in request')}`);
   }
 
   const returnUrl = resolvePostAuthRedirect(req, parsedState.returnUrl, parsedState.frontendOrigin);
