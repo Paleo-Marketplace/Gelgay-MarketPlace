@@ -214,7 +214,7 @@ router.put(
     const product = await Product.findOneAndUpdate(
       { _id: req.params.id, vendorId: req.vendorId },
       update,
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
 
     if (!product) {
@@ -349,7 +349,7 @@ router.delete(
     const deleted = await Product.findOneAndUpdate(
       { _id: req.params.id, vendorId: req.vendorId },
       { isPublished: false, isArchived: true },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!deleted) {
       return errorResponse(res, 'Product not found for this vendor', 404);

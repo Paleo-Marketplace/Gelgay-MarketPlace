@@ -166,7 +166,7 @@ router.patch('/products/:id', rejectClientVendorId, async (req, res) => {
   const product = await Product.findOneAndUpdate(
     { _id: req.params.id, vendorId: req.vendorId },
     update,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
   if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
   return res.json({ success: true, product });
@@ -176,7 +176,7 @@ router.delete('/products/:id', rejectClientVendorId, async (req, res) => {
   const result = await Product.findOneAndUpdate(
     { _id: req.params.id, vendorId: req.vendorId },
     { isPublished: false, isArchived: true },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!result) return res.status(404).json({ success: false, message: 'Product not found' });
   return res.json({ success: true, message: 'Product archived successfully' });

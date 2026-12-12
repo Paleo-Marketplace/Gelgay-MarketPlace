@@ -85,7 +85,7 @@ const initSystemData = async () => {
     await Category.findOneAndUpdate(
       { slug: cat.slug },
       { $setOnInsert: { ...cat, isActive: true } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   }
 
@@ -94,7 +94,7 @@ const initSystemData = async () => {
     await Coupon.findOneAndUpdate(
       { code: cp.code },
       { $setOnInsert: { ...cp } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   }
 
@@ -192,7 +192,7 @@ const initSystemData = async () => {
           location: studio.address
         }
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     const vDoc = await Vendor.findOneAndUpdate(
@@ -224,7 +224,7 @@ const initSystemData = async () => {
           location: { type: 'Point', coordinates: studio.coordinates }
         }
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     vendorMap[studio.email] = vDoc;
@@ -356,7 +356,7 @@ const initSystemData = async () => {
     await Product.findOneAndUpdate(
       { title: prod.title },
       { $set: prod },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   }
 
@@ -374,7 +374,7 @@ const initSystemData = async () => {
         isProfileComplete: true
       }
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
   const sampleProd = await Product.findOne({ title: 'Braun ET66 Calculator - Dieter Rams (1987)' });
@@ -505,7 +505,7 @@ const initSystemData = async () => {
             ]
           }
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
     }
   }
@@ -577,7 +577,7 @@ const seedDemoData = async () => {
         isEmailVerified: true
       }
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
   const vendorRecord1 = await Vendor.findOneAndUpdate(
@@ -594,7 +594,7 @@ const seedDemoData = async () => {
         location: { type: 'Point', coordinates: [38.7500, 9.0600] }
       }
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
   const existingProducts = await Product.countDocuments();

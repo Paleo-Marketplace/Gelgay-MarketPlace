@@ -38,7 +38,7 @@ router.patch(
     const notification = await Notification.findByIdAndUpdate(
       req.params.id,
       { read: true },
-      { new: true }
+      { returnDocument: 'after' }
     );
     return successResponse(res, { notification });
   })

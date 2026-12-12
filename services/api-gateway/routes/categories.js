@@ -64,7 +64,7 @@ router.put(
   authenticateJWT,
   requireRole('admin'),
   asyncHandler(async (req, res) => {
-    const category = await Category.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    const category = await Category.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
     if (!category) return errorResponse(res, 'Category not found', 404);
     return successResponse(res, { category });
   })

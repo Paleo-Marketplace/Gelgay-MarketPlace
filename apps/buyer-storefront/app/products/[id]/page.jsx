@@ -16,8 +16,9 @@ async function getProduct(id, apiUrl) {
 }
 
 export default async function ProductPage({ params }) {
+  const { id } = await params;
   const apiUrl = getApiBaseUrl();
-  const product = await getProduct(params.id, apiUrl);
+  const product = await getProduct(id, apiUrl);
 
   if (!product) {
     notFound();

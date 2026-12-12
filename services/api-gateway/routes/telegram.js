@@ -120,7 +120,7 @@ router.post('/webhooks/telegram', async (req, res) => {
             kycStatus: 'pending'
           }
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
     }
 

@@ -15,6 +15,7 @@ async function getVendorProducts(id) {
 }
 
 export default async function VendorPage({ params }) {
-  const products = await getVendorProducts(params.id);
+  const { id } = await params;
+  const products = await getVendorProducts(id);
   return <StorefrontClient initialProducts={products} apiUrl={API_URL} />;
 }
