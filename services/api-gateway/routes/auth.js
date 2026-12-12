@@ -8,7 +8,7 @@ const User = require('../models/User');
 const Vendor = require('../models/Vendor');
 const { authenticateJWT, clearAuthCookie, issueAuthCookie, JWT_SECRET } = require('../middleware/auth');
 const { memoryUpload, uploadBufferToR2 } = require('../config/r2Storage');
-const { getApiBaseUrl, getGoogleCallbackUrl, getFrontendBaseUrl } = require('../config/appUrls');
+const { getApiBaseUrl, getGoogleCallbackUrl, getFrontendBaseUrl, resolvePostAuthRedirect } = require('../config/appUrls');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const rateLimit = require('express-rate-limit');
 
@@ -186,6 +186,15 @@ const resolveOrCreateGoogleUser = async ({ googleId, email, displayName, avatar,
 
 // ---------------- Google OAuth Routes ----------------
 
+const escapeHtml = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[char]));
+
 router.get('/google/url', (req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -235,6 +244,11 @@ router.get('/google/dev-consent', (req, res) => {
   const publicApiUrl = getApiBaseUrl(req);
   const frontendOrigin = getFrontendBaseUrl(req, origin);
 
+  const safeRole = escapeHtml(role);
+  const safeReturnUrl = escapeHtml(returnUrl);
+  const safeOrigin = escapeHtml(frontendOrigin);
+  const safeAction = escapeHtml(`${publicApiUrl}/api/auth/google/dev-confirm`);
+
   const html = `
   <!DOCTYPE html>
   <html>
@@ -272,10 +286,10 @@ router.get('/google/dev-consent', (req, res) => {
       <h1>Choose an account</h1>
       <p class="sub">to continue to <strong>PALEO Marketplace</strong></p>
 
-      <form method="POST" action="${publicApiUrl}/api/auth/google/dev-confirm">
-        <input type="hidden" name="role" value="${role}">
-        <input type="hidden" name="returnUrl" value="${returnUrl}">
-        <input type="hidden" name="origin" value="${frontendOrigin}">
+      <form method="POST" action="${safeAction}">
+        <input type="hidden" name="role" value="${safeRole}">
+        <input type="hidden" name="returnUrl" value="${safeReturnUrl}">
+        <input type="hidden" name="origin" value="${safeOrigin}">
 
         <button type="submit" name="preset" value="alex" class="account-item" style="width:100%; background:#fff; text-align:left;">
           <div class="avatar" style="background: #e11d48;">A</div>
@@ -337,8 +351,7 @@ router.post('/google/dev-confirm', async (req, res) => {
   const user = await resolveOrCreateGoogleUser({ googleId, email, displayName, avatar, role });
   await issueAuthCookie(res, user);
 
-  const baseFrontendUrl = getFrontendBaseUrl(req, origin);
-  const target = returnUrl.startsWith('http') ? returnUrl : `${baseFrontendUrl}${returnUrl.startsWith('/') ? returnUrl : `/${returnUrl}`}`;
+  const target = resolvePostAuthRedirect(req, returnUrl, origin);
   const verificationParam = !user.isEmailVerified ? '&needs_verification=true' : '';
   return res.redirect(`${target}${target.includes('?') ? '&' : '?'}auth_success=true${verificationParam}`);
 });
@@ -693,11 +706,7 @@ router.get('/google/callback', async (req, res) => {
     } catch (e) {}
   }
 
-  const baseFrontendUrl = getFrontendBaseUrl(req, parsedState.frontendOrigin);
-  const targetPath = parsedState.returnUrl || '/';
-  const returnUrl = targetPath.startsWith('http') 
-    ? targetPath 
-    : `${baseFrontendUrl}${targetPath.startsWith('/') ? targetPath : `/${targetPath}`}`;
+  const returnUrl = resolvePostAuthRedirect(req, parsedState.returnUrl, parsedState.frontendOrigin);
 
   if (error || !code) {
     return res.redirect(`${returnUrl}${returnUrl.includes('?') ? '&' : '?'}auth_error=${encodeURIComponent(error || 'Google login was canceled')}`);

@@ -86,28 +86,90 @@ const getGoogleCallbackUrl = (req) => {
   return `${getApiBaseUrl(req)}/api/auth/google/callback`;
 };
 
-const getFrontendBaseUrl = (req, stateOrigin = null) => {
-  const requestedOrigin = toHttpUrl(stateOrigin);
-  if (requestedOrigin) return requestedOrigin;
+const normalizeOrigin = (value) => {
+  const url = toHttpUrl(value);
+  if (!url) return '';
+  try {
+    return new URL(url).origin;
+  } catch (_) {
+    return '';
+  }
+};
 
-  const configured = sanitizeUrl(process.env.BUYER_STORE_URL);
+/**
+ * Origins that are allowed to receive post-authentication redirects.
+ *
+ * These are the same origins the API trusts for CORS, plus the known
+ * production storefront. Any frontend that can start an OAuth flow already
+ * needs to be CORS-allowed, so this list never grants new privileges.
+ */
+const getTrustedFrontendOrigins = () => {
+  const origins = new Set();
+  [...getAllowedOrigins(), PRODUCTION_BUYER_STORE_URL].forEach((value) => {
+    const origin = normalizeOrigin(value);
+    if (origin) origins.add(origin);
+  });
+  return [...origins];
+};
+
+const isTrustedFrontendOrigin = (value) => {
+  const origin = normalizeOrigin(value);
+  return Boolean(origin) && getTrustedFrontendOrigins().includes(origin);
+};
+
+const getFrontendBaseUrl = (req, stateOrigin = null) => {
+  if (isTrustedFrontendOrigin(stateOrigin)) {
+    return normalizeOrigin(stateOrigin);
+  }
+
+  const configured = normalizeOrigin(process.env.BUYER_STORE_URL);
   if (configured) return configured;
 
-  const requestOrigin = toHttpUrl(req && req.headers && req.headers.origin);
-  if (requestOrigin) return requestOrigin;
+  const requestOrigin = normalizeOrigin(req && req.headers && req.headers.origin);
+  if (requestOrigin && isTrustedFrontendOrigin(requestOrigin)) return requestOrigin;
 
-  const refererOrigin = toHttpUrl(req && req.headers && req.headers.referer);
-  if (refererOrigin) {
-    try {
-      return new URL(refererOrigin).origin;
-    } catch (_) {}
-  }
+  const refererOrigin = normalizeOrigin(req && req.headers && req.headers.referer);
+  if (refererOrigin && isTrustedFrontendOrigin(refererOrigin)) return refererOrigin;
 
   if (process.env.NODE_ENV === 'production') {
     return PRODUCTION_BUYER_STORE_URL;
   }
 
   return DEV_BUYER_STORE_URL;
+};
+
+const isSafeRelativePath = (value) => {
+  if (typeof value !== 'string' || !value.startsWith('/')) return false;
+  if (value.startsWith('//')) return false;
+  if (value.includes('\\')) return false;
+  // Reject control characters that browsers strip during navigation.
+  return !/[\u0000-\u001f\u007f]/.test(value);
+};
+
+/**
+ * Resolve a post-authentication redirect destination.
+ *
+ * Only same-app relative paths and absolute URLs on a trusted frontend origin
+ * are honored. Anything else (protocol-relative URLs, foreign hosts, exotic
+ * schemes) falls back to the resolved frontend base URL.
+ */
+const resolvePostAuthRedirect = (req, rawReturnUrl, stateOrigin = null) => {
+  const baseUrl = getFrontendBaseUrl(req, stateOrigin);
+  const candidate = typeof rawReturnUrl === 'string' ? rawReturnUrl.trim() : '';
+
+  if (isSafeRelativePath(candidate)) {
+    return `${baseUrl}${candidate === '/' ? '' : candidate}`;
+  }
+
+  const absolute = toHttpUrl(candidate);
+  if (absolute) {
+    const origin = normalizeOrigin(absolute);
+    if (origin && getTrustedFrontendOrigins().includes(origin)) {
+      return absolute;
+    }
+  }
+
+  return baseUrl;
 };
 
 const getBuyerStoreUrl = (req = null) => getFrontendBaseUrl(req);
@@ -151,10 +213,14 @@ module.exports = {
   PRODUCTION_BUYER_STORE_URL,
   sanitizeUrl,
   toHttpUrl,
+  normalizeOrigin,
+  isTrustedFrontendOrigin,
+  getTrustedFrontendOrigins,
   getRequestBaseUrl,
   getApiBaseUrl,
   getGoogleCallbackUrl,
   getFrontendBaseUrl,
+  resolvePostAuthRedirect,
   getBuyerStoreUrl,
   getOcrServiceUrl,
   getAllowedOrigins
