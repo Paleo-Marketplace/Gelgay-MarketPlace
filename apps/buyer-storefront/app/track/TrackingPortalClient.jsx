@@ -22,6 +22,7 @@ import {
   ExternalLink,
   ChevronRight
 } from 'lucide-react';
+import { getPublicApiBaseUrl } from '../config/runtime';
 
 const TrackingMap = dynamic(() => import('../tracking-map'), {
   ssr: false,
@@ -32,7 +33,7 @@ const TrackingMap = dynamic(() => import('../tracking-map'), {
   )
 });
 
-export default function TrackingPortalClient({ apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000' }) {
+export default function TrackingPortalClient({ apiUrl = getPublicApiBaseUrl() }) {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get('q') || searchParams.get('tracking') || searchParams.get('id') || '';
 

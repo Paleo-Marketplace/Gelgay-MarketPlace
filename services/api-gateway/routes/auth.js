@@ -8,6 +8,7 @@ const User = require('../models/User');
 const Vendor = require('../models/Vendor');
 const { authenticateJWT, clearAuthCookie, issueAuthCookie, JWT_SECRET } = require('../middleware/auth');
 const { memoryUpload, uploadBufferToR2 } = require('../config/r2Storage');
+const { getApiBaseUrl, getGoogleCallbackUrl, getFrontendBaseUrl } = require('../config/appUrls');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const rateLimit = require('express-rate-limit');
 
@@ -185,54 +186,6 @@ const resolveOrCreateGoogleUser = async ({ googleId, email, displayName, avatar,
 
 // ---------------- Google OAuth Routes ----------------
 
-const sanitizeUrl = (url) => {
-  if (!url || typeof url !== 'string') return '';
-  return url.trim().replace(/[)\]'",\s]+$/, '').replace(/\/+$/, '');
-};
-
-const getGoogleCallbackUrl = (req) => {
-  if (process.env.GOOGLE_CALLBACK_URL && process.env.GOOGLE_CALLBACK_URL.trim() !== '') {
-    const cleaned = sanitizeUrl(process.env.GOOGLE_CALLBACK_URL);
-    return cleaned.endsWith('/callback') ? cleaned : `${cleaned}/api/auth/google/callback`;
-  }
-  if (process.env.PUBLIC_API_URL && process.env.PUBLIC_API_URL.trim() !== '') {
-    return `${sanitizeUrl(process.env.PUBLIC_API_URL)}/api/auth/google/callback`;
-  }
-  if (req) {
-    const host = req.get('host');
-    if (host && !host.includes('localhost') && !host.includes('127.0.0.1')) {
-      const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
-      const scheme = (process.env.NODE_ENV === 'production' || proto.includes('https')) ? 'https' : 'http';
-      return `${scheme}://${host}/api/auth/google/callback`;
-    }
-  }
-  return 'http://localhost:5000/api/auth/google/callback';
-};
-
-const getFrontendBaseUrl = (req, stateOrigin = null) => {
-  if (stateOrigin && typeof stateOrigin === 'string' && stateOrigin.startsWith('http')) {
-    return sanitizeUrl(stateOrigin);
-  }
-  if (process.env.BUYER_STORE_URL && process.env.BUYER_STORE_URL.trim() !== '') {
-    return sanitizeUrl(process.env.BUYER_STORE_URL);
-  }
-  if (req && req.headers.origin && !req.headers.origin.includes('localhost') && !req.headers.origin.includes('127.0.0.1')) {
-    return req.headers.origin.replace(/\/+$/, '');
-  }
-  if (req && req.headers.referer) {
-    try {
-      const refUrl = new URL(req.headers.referer);
-      if (!refUrl.hostname.includes('localhost') && !refUrl.hostname.includes('127.0.0.1')) {
-        return refUrl.origin;
-      }
-    } catch (_) {}
-  }
-  if (process.env.NODE_ENV === 'production') {
-    return 'https://gelgay-marketplace.vercel.app';
-  }
-  return 'http://localhost:3000';
-};
-
 router.get('/google/url', (req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -255,7 +208,7 @@ router.get('/google/url', (req, res) => {
 
   if (!isConfigured) {
     // Development fallback: built-in simulated Google Account Chooser
-    const publicApiUrl = (process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+    const publicApiUrl = getApiBaseUrl(req);
     const authUrl = `${publicApiUrl}/api/auth/google/dev-consent?role=${role}&returnUrl=${encodeURIComponent(returnUrl)}&origin=${encodeURIComponent(frontendOrigin)}`;
     return res.json({ success: true, authUrl, isDevMock: true });
   }
@@ -279,7 +232,7 @@ router.get('/google/url', (req, res) => {
 
 router.get('/google/dev-consent', (req, res) => {
   const { role = 'buyer', returnUrl = '/', origin } = req.query;
-  const publicApiUrl = (process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  const publicApiUrl = getApiBaseUrl(req);
   const frontendOrigin = getFrontendBaseUrl(req, origin);
 
   const html = `

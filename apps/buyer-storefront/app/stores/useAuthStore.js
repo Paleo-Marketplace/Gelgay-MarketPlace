@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { useCartStore } from './useCartStore';
+import { getPublicApiBaseUrl } from '../config/runtime';
 
 export const useAuthStore = create((set, get) => ({
   user: null,
@@ -72,7 +73,7 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 
-  fetchUser: async (apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') => {
+  fetchUser: async (apiUrl = getPublicApiBaseUrl()) => {
     set({ isLoading: true });
     try {
       const res = await fetch(`${apiUrl}/api/auth/me`, {
@@ -94,7 +95,7 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 
-  logout: async (apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000') => {
+  logout: async (apiUrl = getPublicApiBaseUrl()) => {
     set({ isLoading: true });
     try {
       await fetch(`${apiUrl}/api/auth/logout`, {

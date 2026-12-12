@@ -1,7 +1,8 @@
 import StorefrontClient from './storefront-client';
 import { PRODUCTS } from '../data/paleoData';
+import { getApiBaseUrl } from './config/runtime';
 
-const API_URL = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+const API_URL = getApiBaseUrl();
 
 async function getProducts() {
   try {

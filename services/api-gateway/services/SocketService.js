@@ -1,11 +1,12 @@
 const { Server } = require('socket.io');
+const { getAllowedOrigins } = require('../config/appUrls');
 
 let io = null;
 
 const initSocketServer = (httpServer) => {
   io = new Server(httpServer, {
     cors: {
-      origin: (process.env.ALLOWED_ORIGINS || process.env.BUYER_STORE_URL || 'http://localhost:3000').split(','),
+      origin: getAllowedOrigins(),
       credentials: true,
       methods: ['GET', 'POST']
     }

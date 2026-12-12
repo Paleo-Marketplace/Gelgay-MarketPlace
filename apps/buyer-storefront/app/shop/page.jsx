@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import ShopBrowseClient from '../../components/ShopBrowseClient';
 import { PRODUCTS } from '../../data/paleoData';
+import { getApiBaseUrl } from '../config/runtime';
 
 async function fetchProducts(apiUrl) {
   try {
@@ -20,7 +21,7 @@ async function fetchProducts(apiUrl) {
 }
 
 export default async function ShopPage() {
-  const apiUrl = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  const apiUrl = getApiBaseUrl();
   const initialProducts = await fetchProducts(apiUrl);
 
   return (

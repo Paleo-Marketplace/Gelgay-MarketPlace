@@ -1,6 +1,7 @@
 import StorefrontClient from '../../storefront-client';
+import { getApiBaseUrl } from '../../config/runtime';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+const API_URL = getApiBaseUrl();
 
 async function getVendorProducts(id) {
   try {

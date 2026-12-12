@@ -1,4 +1,5 @@
 import OrdersClient from '../../components/OrdersClient';
+import { getApiBaseUrl } from '../config/runtime';
 
 export const metadata = {
   title: 'Order Tracking & Escrow Ledger | ገልጋይ (Gelgay) Marketplace',
@@ -6,6 +7,6 @@ export const metadata = {
 };
 
 export default function OrdersPage() {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  const apiUrl = getApiBaseUrl();
   return <OrdersClient apiUrl={apiUrl} />;
 }
