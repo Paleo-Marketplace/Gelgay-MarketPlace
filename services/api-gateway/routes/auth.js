@@ -216,6 +216,13 @@ router.get('/google/url', (req, res) => {
   const frontendOrigin = getFrontendBaseUrl(req, req.query.origin);
 
   if (!isConfigured) {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        message: 'Google sign-in is not configured on this deployment'
+      });
+    }
+
     // Development fallback: built-in simulated Google Account Chooser
     const publicApiUrl = getApiBaseUrl(req);
     const authUrl = `${publicApiUrl}/api/auth/google/dev-consent?role=${role}&returnUrl=${encodeURIComponent(returnUrl)}&origin=${encodeURIComponent(frontendOrigin)}`;
@@ -240,6 +247,10 @@ router.get('/google/url', (req, res) => {
 });
 
 router.get('/google/dev-consent', (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(404).json({ success: false, message: 'Not found' });
+  }
+
   const { role = 'buyer', returnUrl = '/', origin } = req.query;
   const publicApiUrl = getApiBaseUrl(req);
   const frontendOrigin = getFrontendBaseUrl(req, origin);
@@ -327,6 +338,10 @@ router.get('/google/dev-consent', (req, res) => {
 });
 
 router.post('/google/dev-confirm', async (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(404).json({ success: false, message: 'Not found' });
+  }
+
   const { preset, role = 'buyer', returnUrl = '/', origin, customEmail, customName } = req.body;
   let googleId, email, displayName, avatar;
 
